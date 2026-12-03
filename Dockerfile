@@ -1,6 +1,6 @@
 
 # Use an official Go image as the build base
-FROM golang:1.26 AS builder
+FROM golang:1.27 AS builder
 RUN apk add --no-cache ca-certificates && update-ca-certificates 2>/dev/null || true
 
 # Set the working directory
