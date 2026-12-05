@@ -28,6 +28,12 @@ const (
 	// strips any client-supplied value before rebuilding it with the
 	// authoritative client IP via SetXForwarded().
 	HeaderXForwardedFor = "X-Forwarded-For"
+
+	// HeaderForwarded is the RFC 7239 "Forwarded" header.  Like
+	// X-Forwarded-For, it carries forwarding information (client IP, proxy
+	// identity) and must never reach the upstream from the client: Tailscale
+	// does not strip it, so the reverse proxy handles it explicitly.
+	HeaderForwarded = "Forwarded"
 )
 
 // IdentityHeaders lists the x-tsdproxy-* headers that carry authenticated
@@ -58,4 +64,5 @@ var TrustedProxyHeaders = []string{
 	HeaderXForwardedPreferredUsername,
 	HeaderXForwardedFor,
 	HeaderRealIP,
+	HeaderForwarded,
 }
