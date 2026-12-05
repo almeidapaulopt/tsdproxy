@@ -17,6 +17,7 @@ import (
 	"github.com/rs/zerolog"
 	"golang.org/x/sync/singleflight"
 	"tailscale.com/client/local"
+	"tailscale.com/ipn"
 	"tailscale.com/tsnet"
 
 	"github.com/almeidapaulopt/tsdproxy/internal/model"
@@ -138,10 +139,67 @@ func (e *PerProxyExposure) Start(_ context.Context, runtime *NodeRuntime, cfg *m
 func (e *PerProxyExposure) createHTTPSListener(ts TSNetServer, cfg model.PortConfig) (net.Listener, error) {
 	addr := net.JoinHostPort("", strconv.Itoa(cfg.ProxyPort))
 	if cfg.Tailscale.Funnel {
-		return ts.ListenFunnel("tcp", addr) //nolint:gosec
+		ln, err := ts.ListenFunnel("tcp", addr)
+		if err != nil {
+			return nil, err
+		}
+		// Funnel conns surface the Tailscale ingress relay's address as
+		// RemoteAddr; the real visitor address is only in ipn.FunnelConn.Src.
+		// Override RemoteAddr so X-Forwarded-For/X-Real-IP, logging and rate
+		// limiting see the client instead of the relay.
+		// https://github.com/almeidapaulopt/tsdproxy/issues/571
+		return newFunnelSrcListener(ln), nil
 	}
 	return ts.ListenTLS("tcp", addr) //nolint:gosec
 }
+
+// funnelSrcListener wraps a Funnel TLS listener so accepted conns report the
+// real visitor address (ipn.FunnelConn.Src) as RemoteAddr.  Conns that are
+// not FunnelConn-shaped (tailnet conns on the same listener — tsnet listens
+// on both) or with an invalid Src pass through untouched.
+type funnelSrcListener struct {
+	net.Listener
+}
+
+func newFunnelSrcListener(ln net.Listener) net.Listener {
+	return &funnelSrcListener{Listener: ln}
+}
+
+func (l *funnelSrcListener) Accept() (net.Conn, error) {
+	c, err := l.Listener.Accept()
+	if err != nil {
+		return nil, err
+	}
+
+	inner := c
+	if tc, ok := c.(*tls.Conn); ok {
+		inner = tc.NetConn()
+	}
+	fc, ok := inner.(*ipn.FunnelConn)
+	if !ok || !fc.Src.IsValid() {
+		return c, nil
+	}
+	return &funnelSrcConn{Conn: c, src: fc.Src}, nil
+}
+
+// funnelSrcConn delegates everything to the wrapped conn except RemoteAddr,
+// which reports the Funnel connection's real source address.
+type funnelSrcConn struct {
+	net.Conn
+	src netip.AddrPort
+}
+
+func (c *funnelSrcConn) RemoteAddr() net.Addr {
+	return funnelSrcAddr{src: c.src}
+}
+
+// funnelSrcAddr is the net.Addr for a Funnel connection's real source.
+type funnelSrcAddr struct {
+	src netip.AddrPort
+}
+
+func (a funnelSrcAddr) Network() string { return "tcp" }
+func (a funnelSrcAddr) String() string  { return a.src.String() }
 
 func (e *PerProxyExposure) createPlainListener(ts TSNetServer, cfg model.PortConfig) (net.Listener, error) {
 	addr := net.JoinHostPort("", strconv.Itoa(cfg.ProxyPort))
