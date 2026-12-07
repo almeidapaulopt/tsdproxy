@@ -104,7 +104,8 @@ func newTestProxyWithPorts(t *testing.T, name string, visible bool, ports model.
 func setupAPI(t *testing.T) (*API, *proxymanager.ProxyManager) {
 	t.Helper()
 	cfg := config.NewTestData(t.TempDir(), "")
-	cfg.AdminAllowLocalhost = true
+	enabled := true
+	cfg.AdminAllowLocalhost = &enabled
 
 	oldReg := prometheus.DefaultRegisterer
 	oldGatherer := prometheus.DefaultGatherer

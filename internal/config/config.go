@@ -63,16 +63,20 @@ type (
 		DefaultTLSProvider   string                                  `yaml:"defaultTLSProvider"`
 		DefaultDNSProvider   string                                  `yaml:"defaultDNSProvider"`
 		APIKeyFile           string                                  `yaml:"apiKeyFile,omitempty"`
-		Webhooks             []WebhookConfig                         `yaml:"webhooks"`
 		Log                  LogConfig                               `yaml:"log"`
 		HTTP                 HTTPConfig                              `yaml:"http"`
 		Telemetry            TelemetryConfig                         `yaml:"telemetry"`
 		Admins               []string                                `yaml:"admins,omitempty"`
-		ShutdownDrainSeconds int                                     `validate:"numeric,min=0,max=300" default:"0" yaml:"shutdownDrainSeconds"`
-		ProxyAccessLog       bool                                    `validate:"boolean" default:"true" yaml:"proxyAccessLog"`
-		AdminAllowLocalhost  bool                                    `default:"false" validate:"boolean" yaml:"adminAllowLocalhost"`
-		CleanupDNS           bool                                    `default:"true" yaml:"cleanupDNS"`
-		CleanupTLS           bool                                    `default:"true" yaml:"cleanupTLS"`
+		// AdminAllowLocalhost is a *bool so an explicit false is
+		// distinguishable from unset. It has no validate tag: the
+		// validator rejects nil pointers for any non-omitempty tag, and
+		// type safety is enforced by YAML decoding at the config edge.
+		AdminAllowLocalhost  *bool           `yaml:"adminAllowLocalhost,omitempty"`
+		Webhooks             []WebhookConfig `yaml:"webhooks"`
+		ShutdownDrainSeconds int             `validate:"numeric,min=0,max=300" default:"0" yaml:"shutdownDrainSeconds"`
+		ProxyAccessLog       bool            `validate:"boolean" default:"true" yaml:"proxyAccessLog"`
+		CleanupDNS           bool            `default:"true" yaml:"cleanupDNS"`
+		CleanupTLS           bool            `default:"true" yaml:"cleanupTLS"`
 	}
 
 	WebhookConfig struct {
@@ -302,25 +306,40 @@ func InitializeConfig(log zerolog.Logger) (*Data, error) {
 	return cfg, nil
 }
 
+// inDocker is a test seam over isRunningInDocker so tests can simulate
+// a container environment without touching the filesystem.
+var inDocker = isRunningInDocker
+
+// AdminAllowLocalhostEnabled reports whether trusted private-network
+// sources may bypass the admin allowlist. Unset means disabled outside
+// Docker; applyDockerDefaults enables it inside Docker when unset.
+func (c *Data) AdminAllowLocalhostEnabled() bool {
+	return c.AdminAllowLocalhost != nil && *c.AdminAllowLocalhost
+}
+
 // applyDockerDefaults adjusts configuration defaults when running inside a
 // Docker container.
 //
 // Outside Docker the defaults remain conservative (127.0.0.1 hostname,
-// adminAllowLocalhost false) per GHSA-j8rq-87gr-gm9q. Inside Docker these
+// adminAllowLocalhost disabled) per GHSA-j8rq-87gr-gm9q. Inside Docker these
 // values are impractical: 127.0.0.1 is unreachable via port mapping and
 // port-mapped dashboard requests arrive from the Docker bridge gateway
 // (private IP) without a Tailscale identity.
+//
+// adminAllowLocalhost is overridden only when the key is absent from the
+// configuration; an explicit value (including false) is always respected.
 func (c *Data) applyDockerDefaults(log zerolog.Logger) {
-	if !isRunningInDocker() {
+	if !inDocker() {
 		return
 	}
 	if c.HTTP.Hostname == "127.0.0.1" {
 		c.HTTP.Hostname = "0.0.0.0"
 		log.Info().Msg("running in Docker: defaulting http.hostname to 0.0.0.0")
 	}
-	if !c.AdminAllowLocalhost {
-		c.AdminAllowLocalhost = true
-		log.Info().Msg("running in Docker: enabling adminAllowLocalhost")
+	if c.AdminAllowLocalhost == nil {
+		enabled := true
+		c.AdminAllowLocalhost = &enabled
+		log.Info().Msg("running in Docker: enabling adminAllowLocalhost (not set in config)")
 	}
 }
 

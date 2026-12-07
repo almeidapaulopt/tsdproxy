@@ -88,7 +88,7 @@ func AdminMiddleware(cfg *config.Data, log zerolog.Logger) Middleware {
 					return
 				}
 
-				if IsTrustedSource(r.RemoteAddr) && cfg.AdminAllowLocalhost {
+				if IsTrustedSource(r.RemoteAddr) && cfg.AdminAllowLocalhostEnabled() {
 					next.ServeHTTP(w, r)
 					return
 				}
@@ -102,7 +102,7 @@ func AdminMiddleware(cfg *config.Data, log zerolog.Logger) Middleware {
 				return
 			}
 
-			if IsTrustedSource(r.RemoteAddr) && cfg.AdminAllowLocalhost {
+			if IsTrustedSource(r.RemoteAddr) && cfg.AdminAllowLocalhostEnabled() {
 				next.ServeHTTP(w, r)
 				return
 			}
@@ -129,7 +129,7 @@ func ViewerMiddleware(cfg *config.Data, log zerolog.Logger) Middleware {
 				return
 			}
 
-			if IsTrustedSource(r.RemoteAddr) && cfg.AdminAllowLocalhost {
+			if IsTrustedSource(r.RemoteAddr) && cfg.AdminAllowLocalhostEnabled() {
 				next.ServeHTTP(w, r)
 				return
 			}
@@ -150,7 +150,7 @@ func IsAdmin(r *http.Request, cfg *config.Data) bool {
 	if id != "" {
 		return UserIDIsAdmin(id, cfg)
 	}
-	return IsTrustedSource(r.RemoteAddr) && cfg.AdminAllowLocalhost
+	return IsTrustedSource(r.RemoteAddr) && cfg.AdminAllowLocalhostEnabled()
 }
 
 func UserIDIsAdmin(id string, cfg *config.Data) bool {
@@ -159,7 +159,7 @@ func UserIDIsAdmin(id string, cfg *config.Data) bool {
 		return true
 	}
 	if id == localhostUserID {
-		return cfg.AdminAllowLocalhost
+		return cfg.AdminAllowLocalhostEnabled()
 	}
 	return slices.Contains(admins, id)
 }
