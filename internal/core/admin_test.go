@@ -24,6 +24,10 @@ func newTestProxyAuth(t *testing.T, token string) *ProxyAuth {
 	return &ProxyAuth{token: token}
 }
 
+// boolPtr returns a pointer to v for adminAllowLocalhost test cases:
+// nil = key unset, boolPtr(false) = explicitly set to false.
+func boolPtr(v bool) *bool { return &v }
+
 func TestNewProxyAuth(t *testing.T) {
 	log := zerolog.Nop()
 
@@ -107,17 +111,23 @@ func TestValidAPIKey(t *testing.T) {
 
 func TestUserIDIsAdmin(t *testing.T) {
 	tests := []struct {
+		adminAllowLocalhost *bool
 		name                string
 		id                  string
 		admins              []string
-		adminAllowLocalhost bool
 		want                bool
 	}{
 		{name: "empty admins list", admins: nil, id: "anyuser@ts.com", want: true},
 		{name: "user in admins list", admins: []string{"admin@ts.com"}, id: "admin@ts.com", want: true},
 		{name: "user not in admins list", admins: []string{"admin@ts.com"}, id: "other@ts.com", want: false},
-		{name: "localhost in populated admins with allow", admins: []string{"admin@ts.com"}, adminAllowLocalhost: true, id: localhostUserID, want: true},
-		{name: "localhost in populated admins without allow", admins: []string{"admin@ts.com"}, adminAllowLocalhost: false, id: localhostUserID, want: false},
+		{name: "localhost in populated admins with allow", admins: []string{"admin@ts.com"}, adminAllowLocalhost: boolPtr(true), id: localhostUserID, want: true},
+		{
+			name:                "localhost in populated admins without allow",
+			admins:              []string{"admin@ts.com"},
+			adminAllowLocalhost: boolPtr(false),
+			id:                  localhostUserID,
+			want:                false,
+		},
 		{name: "empty admins, localhost id", admins: nil, id: localhostUserID, want: true},
 		{name: "empty string id", admins: []string{"admin@ts.com"}, id: "", want: false},
 	}
@@ -136,13 +146,13 @@ func TestUserIDIsAdmin(t *testing.T) {
 
 func TestIsAdmin(t *testing.T) {
 	tests := []struct {
+		adminAllowLocalhost *bool
 		name                string
 		apiKey              string
 		requestAPIKey       string
 		remoteAddr          string
 		whoisID             string
 		admins              []string
-		adminAllowLocalhost bool
 		want                bool
 	}{
 		{name: "valid API key", apiKey: "secret", requestAPIKey: "secret", whoisID: "other@ts.com", want: true},
@@ -151,10 +161,10 @@ func TestIsAdmin(t *testing.T) {
 		{name: "Whois admin in populated admins", admins: []string{"admin@ts.com"}, whoisID: "admin@ts.com", want: true},
 		{name: "Whois non-admin in populated admins", admins: []string{"admin@ts.com"}, whoisID: "other@ts.com", want: false},
 		{name: "Whois any user with empty admins", whoisID: "anyuser@ts.com", want: true},
-		{name: "localhost with AdminAllowLocalhost", adminAllowLocalhost: true, remoteAddr: "127.0.0.1:12345", want: true},
-		{name: "localhost without AdminAllowLocalhost", adminAllowLocalhost: false, remoteAddr: "127.0.0.1:12345", want: false},
+		{name: "localhost with AdminAllowLocalhost", adminAllowLocalhost: boolPtr(true), remoteAddr: "127.0.0.1:12345", want: true},
+		{name: "localhost without AdminAllowLocalhost", adminAllowLocalhost: boolPtr(false), remoteAddr: "127.0.0.1:12345", want: false},
 		{name: "non-localhost no identity", remoteAddr: "8.8.8.8:8080", want: false},
-		{name: "non-localhost with AdminAllowLocalhost", adminAllowLocalhost: true, remoteAddr: "8.8.8.8:8080", want: false},
+		{name: "non-localhost with AdminAllowLocalhost", adminAllowLocalhost: boolPtr(true), remoteAddr: "8.8.8.8:8080", want: false},
 	}
 
 	for _, tt := range tests {
@@ -185,6 +195,7 @@ func TestIsAdmin(t *testing.T) {
 
 func TestAdminMiddleware(t *testing.T) {
 	tests := []struct {
+		adminAllowLocalhost *bool
 		name                string
 		apiKey              string
 		requestAPIKey       string
@@ -192,7 +203,6 @@ func TestAdminMiddleware(t *testing.T) {
 		whoisID             string
 		admins              []string
 		wantStatus          int
-		adminAllowLocalhost bool
 	}{
 		{name: "valid API key bypasses admin check", apiKey: "secret", requestAPIKey: "secret", wantStatus: http.StatusOK},
 		{
@@ -206,31 +216,39 @@ func TestAdminMiddleware(t *testing.T) {
 		{name: "Whois admin in populated admins", admins: []string{"admin@ts.com"}, whoisID: "admin@ts.com", wantStatus: http.StatusOK},
 		{name: "Whois non-admin in populated admins", admins: []string{"admin@ts.com"}, whoisID: "other@ts.com", wantStatus: http.StatusForbidden},
 		{name: "Whois any user with empty admins", whoisID: "anyuser@ts.com", wantStatus: http.StatusOK},
-		{name: "localhost with AdminAllowLocalhost", adminAllowLocalhost: true, remoteAddr: "127.0.0.1:12345", wantStatus: http.StatusOK},
-		{name: "localhost without AdminAllowLocalhost", adminAllowLocalhost: false, remoteAddr: "127.0.0.1:12345", wantStatus: http.StatusForbidden},
+		{name: "localhost with AdminAllowLocalhost", adminAllowLocalhost: boolPtr(true), remoteAddr: "127.0.0.1:12345", wantStatus: http.StatusOK},
+		{name: "localhost without AdminAllowLocalhost", adminAllowLocalhost: boolPtr(false), remoteAddr: "127.0.0.1:12345", wantStatus: http.StatusForbidden},
 		{name: "non-localhost no identity", remoteAddr: "8.8.8.8:8080", wantStatus: http.StatusForbidden},
 		{
 			name: "admins populated, no Whois, localhost allowed", admins: []string{"admin@ts.com"},
-			adminAllowLocalhost: true, remoteAddr: "127.0.0.1:12345", wantStatus: http.StatusOK,
+			adminAllowLocalhost: boolPtr(true), remoteAddr: "127.0.0.1:12345", wantStatus: http.StatusOK,
 		},
 		{
 			name: "admins populated, no Whois, localhost not allowed", admins: []string{"admin@ts.com"},
-			adminAllowLocalhost: false, remoteAddr: "127.0.0.1:12345", wantStatus: http.StatusForbidden,
+			adminAllowLocalhost: boolPtr(false), remoteAddr: "127.0.0.1:12345", wantStatus: http.StatusForbidden,
 		},
 		// Docker bridge IPs (172.16.0.0/12) hit the middleware when Docker
 		// port-maps to tsdproxy — they must be treated as trusted when
 		// AdminAllowLocalhost is true, but still rejected otherwise.
-		{name: "Docker bridge with AdminAllowLocalhost", adminAllowLocalhost: true, remoteAddr: "172.17.0.1:8080", wantStatus: http.StatusOK},
-		{name: "Docker bridge without AdminAllowLocalhost", adminAllowLocalhost: false, remoteAddr: "172.17.0.1:8080", wantStatus: http.StatusForbidden},
-		{name: "Docker bridge 172.31.x with AdminAllowLocalhost", adminAllowLocalhost: true, remoteAddr: "172.31.255.1:8080", wantStatus: http.StatusOK},
+		{name: "Docker bridge with AdminAllowLocalhost", adminAllowLocalhost: boolPtr(true), remoteAddr: "172.17.0.1:8080", wantStatus: http.StatusOK},
+		{
+			// Issue #573: an explicit adminAllowLocalhost=false must block
+			// Docker bridge sources even when running in Docker.
+			name:                "explicit false blocks Docker bridge (issue #573)",
+			adminAllowLocalhost: boolPtr(false),
+			remoteAddr:          "172.17.0.1:8080",
+			wantStatus:          http.StatusForbidden,
+		},
+		{name: "unset AdminAllowLocalhost blocks Docker bridge", adminAllowLocalhost: nil, remoteAddr: "172.17.0.1:8080", wantStatus: http.StatusForbidden},
+		{name: "Docker bridge 172.31.x with AdminAllowLocalhost", adminAllowLocalhost: boolPtr(true), remoteAddr: "172.31.255.1:8080", wantStatus: http.StatusOK},
 		// CGNAT IPs (100.64.0.0/10) cover the case where a LAN client runs
 		// Tailscale, so the source IP appears as a Tailscale address even
 		// when connecting to the host's LAN IP.
-		{name: "CGNAT with AdminAllowLocalhost", adminAllowLocalhost: true, remoteAddr: "100.78.209.50:8080", wantStatus: http.StatusOK},
-		{name: "CGNAT without AdminAllowLocalhost", adminAllowLocalhost: false, remoteAddr: "100.78.209.50:8080", wantStatus: http.StatusForbidden},
+		{name: "CGNAT with AdminAllowLocalhost", adminAllowLocalhost: boolPtr(true), remoteAddr: "100.78.209.50:8080", wantStatus: http.StatusOK},
+		{name: "CGNAT without AdminAllowLocalhost", adminAllowLocalhost: boolPtr(false), remoteAddr: "100.78.209.50:8080", wantStatus: http.StatusForbidden},
 		{
 			name: "admins populated, Docker bridge allowed", admins: []string{"admin@ts.com"},
-			adminAllowLocalhost: true, remoteAddr: "172.17.0.1:8080", wantStatus: http.StatusOK,
+			adminAllowLocalhost: boolPtr(true), remoteAddr: "172.17.0.1:8080", wantStatus: http.StatusOK,
 		},
 	}
 
@@ -268,19 +286,19 @@ func TestAdminMiddleware(t *testing.T) {
 
 func TestViewerMiddleware(t *testing.T) {
 	tests := []struct {
+		adminAllowLocalhost *bool
 		name                string
 		apiKey              string
 		requestAPIKey       string
 		remoteAddr          string
 		whoisID             string
 		wantStatus          int
-		adminAllowLocalhost bool
 	}{
 		{name: "valid API key", apiKey: "secret", requestAPIKey: "secret", remoteAddr: "8.8.8.8", wantStatus: http.StatusOK},
 		{name: "invalid API key no Whois", apiKey: "secret", requestAPIKey: "wrong", remoteAddr: "8.8.8.8", wantStatus: http.StatusForbidden},
 		{name: "Whois with ID", whoisID: "anyuser@ts.com", remoteAddr: "8.8.8.8", wantStatus: http.StatusOK},
-		{name: "localhost with AdminAllowLocalhost", adminAllowLocalhost: true, remoteAddr: "127.0.0.1:12345", wantStatus: http.StatusOK},
-		{name: "localhost without AdminAllowLocalhost", adminAllowLocalhost: false, remoteAddr: "127.0.0.1:12345", wantStatus: http.StatusForbidden},
+		{name: "localhost with AdminAllowLocalhost", adminAllowLocalhost: boolPtr(true), remoteAddr: "127.0.0.1:12345", wantStatus: http.StatusOK},
+		{name: "localhost without AdminAllowLocalhost", adminAllowLocalhost: boolPtr(false), remoteAddr: "127.0.0.1:12345", wantStatus: http.StatusForbidden},
 		{name: "no identity not localhost", remoteAddr: "8.8.8.8:8080", wantStatus: http.StatusForbidden},
 	}
 

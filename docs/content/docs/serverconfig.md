@@ -71,7 +71,7 @@ apiKey: "" # API key for non-Tailscale authentication (optional)
 apiKeyFile: "" # Path to a file containing the API key (optional)
 admins: [] # Tailscale UserProfile.IDs authorized for admin actions (optional)
             # Example: admins: ["12345" # alice@github, "67890" # bob@example.com]
-adminAllowLocalhost: false # Permit localhost to bypass admin allowlist (for bootstrapping)
+adminAllowLocalhost: false # Permit localhost to bypass admin allowlist (for bootstrapping; inside Docker enabled while the key is absent)
 ```
 
 ### Configuration Sections
@@ -388,6 +388,10 @@ When `true`, requests originating from loopback (`127.0.0.0/8`, `::1`) or
 RFC 1918 private networks (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`)
 bypass the admin allowlist. Defaults to `false`. Intended only for
 bootstrapping — enable temporarily, then disable once your ID is in the list.
+
+Inside Docker, TSDProxy enables the bypass **only when the key is absent**
+from the configuration; an explicit `adminAllowLocalhost: false` is always
+respected and keeps the bypass off.
 
 The private-network check enables `adminAllowLocalhost` to work with Docker
 port mapping, where requests arrive from the Docker bridge gateway
