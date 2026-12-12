@@ -20,6 +20,18 @@ import (
 
 const defaultControlURL = "https://controlplane.tailscale.com"
 
+// Dashboard bind hostname defaults (http.hostname).
+const (
+	// defaultHTTPHostname is the conservative bind hostname used when
+	// the http.hostname key is absent: localhost only, per
+	// GHSA-j8rq-87gr-gm9q.
+	defaultHTTPHostname = "127.0.0.1"
+
+	// dockerHTTPHostname replaces defaultHTTPHostname inside Docker,
+	// where loopback is unreachable via port mapping.
+	dockerHTTPHostname = "0.0.0.0"
+)
+
 // ValidateKeyFilePath resolves symlinks and verifies the path points to a
 // regular file, preventing reads through symlinks, FIFOs, or device files.
 func ValidateKeyFilePath(path string) (string, error) {
@@ -103,8 +115,16 @@ type (
 
 	// HTTPConfig stores HTTP configuration.
 	HTTPConfig struct {
-		Hostname string `validate:"ip|hostname,required" default:"127.0.0.1" yaml:"hostname"`
-		Port     uint16 `validate:"numeric,min=1,max=65535,required" default:"8080" yaml:"port"`
+		// Hostname is a *string so an explicit value (e.g. 127.0.0.1 to
+		// keep the dashboard on the container's loopback) is
+		// distinguishable from an absent key. It has no default tag:
+		// creasty/defaults cannot express "absent" on a value type,
+		// which is what let applyDockerDefaults clobber an explicit
+		// loopback value (issue #573). No non-omitempty validate tag:
+		// validator v10 rejects nil pointers for those (see
+		// AdminAllowLocalhost).
+		Hostname *string `validate:"omitempty,ip|hostname" yaml:"hostname,omitempty"`
+		Port     uint16  `validate:"numeric,min=1,max=65535,required" default:"8080" yaml:"port"`
 	}
 
 	// IconsConfig stores icon configuration.
@@ -317,6 +337,17 @@ func (c *Data) AdminAllowLocalhostEnabled() bool {
 	return c.AdminAllowLocalhost != nil && *c.AdminAllowLocalhost
 }
 
+// HTTPHostnameOrDefault returns the dashboard bind hostname. An absent or
+// empty http.hostname means the conservative default 127.0.0.1; inside
+// Docker applyDockerDefaults replaces an absent key with 0.0.0.0. An
+// explicit value is always returned as-is (issue #573).
+func (c *Data) HTTPHostnameOrDefault() string {
+	if c.HTTP.Hostname == nil || *c.HTTP.Hostname == "" {
+		return defaultHTTPHostname
+	}
+	return *c.HTTP.Hostname
+}
+
 // applyDockerDefaults adjusts configuration defaults when running inside a
 // Docker container.
 //
@@ -326,14 +357,15 @@ func (c *Data) AdminAllowLocalhostEnabled() bool {
 // port-mapped dashboard requests arrive from the Docker bridge gateway
 // (private IP) without a Tailscale identity.
 //
-// adminAllowLocalhost is overridden only when the key is absent from the
-// configuration; an explicit value (including false) is always respected.
+// http.hostname and adminAllowLocalhost are overridden only when the key
+// is absent from the configuration; an explicit value is always respected.
 func (c *Data) applyDockerDefaults(log zerolog.Logger) {
 	if !inDocker() {
 		return
 	}
-	if c.HTTP.Hostname == "127.0.0.1" {
-		c.HTTP.Hostname = "0.0.0.0"
+	if c.HTTP.Hostname == nil {
+		hostname := dockerHTTPHostname
+		c.HTTP.Hostname = &hostname
 		log.Info().Msg("running in Docker: defaulting http.hostname to 0.0.0.0")
 	}
 	if c.AdminAllowLocalhost == nil {

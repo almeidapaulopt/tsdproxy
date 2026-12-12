@@ -216,7 +216,7 @@ func TestAdminAllowLocalhost_ValidationAcceptsNil(t *testing.T) {
 			Incus:               map[string]*IncusTargetProviderConfig{},
 			Proxmox:             map[string]*ProxmoxTargetProviderConfig{},
 			Log:                 LogConfig{Level: "info"},
-			HTTP:                HTTPConfig{Hostname: "127.0.0.1", Port: 8080},
+			HTTP:                HTTPConfig{Hostname: strPtr("127.0.0.1"), Port: 8080},
 			AdminAllowLocalhost: adminAllowLocalhost,
 		}
 	}

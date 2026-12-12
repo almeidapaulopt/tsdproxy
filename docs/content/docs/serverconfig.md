@@ -225,8 +225,11 @@ Configures the built-in HTTP server that serves the dashboard and health endpoin
 
 The bind address for the HTTP server. Defaults to `127.0.0.1` (localhost only).
 
-When running inside Docker, the hostname is automatically overridden to `0.0.0.0`
-so that port-mapped access (`-p 8080:8080`) works without manual configuration.
+When running inside Docker, an **absent** `hostname` key defaults to
+`0.0.0.0` so that port-mapped access (`-p 8080:8080`) works without manual
+configuration. An explicit value — including `127.0.0.1`, which keeps the
+dashboard on the container's loopback so other containers on the network
+cannot reach it — is always respected.
 
 > [!WARNING]
 > The default changed from `0.0.0.0` to `127.0.0.1` in v2.2.0 for security.

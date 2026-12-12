@@ -242,7 +242,8 @@ func TestNormalize_DoesNotMutateValidCanonicalKeys(t *testing.T) {
 	cfg := &Data{}
 	err := unmarshalNormalized([]byte(yamlIn), cfg, zerolog.Nop())
 	require.NoError(t, err)
-	assert.Equal(t, "127.0.0.1", cfg.HTTP.Hostname)
+	require.NotNil(t, cfg.HTTP.Hostname)
+	assert.Equal(t, "127.0.0.1", *cfg.HTTP.Hostname)
 	assert.EqualValues(t, 9000, cfg.HTTP.Port)
 }
 
