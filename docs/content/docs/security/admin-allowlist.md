@@ -51,6 +51,8 @@ admins:
 # This includes loopback (127.0.0.0/8, ::1) and RFC 1918 private IPs (Docker bridge, etc.).
 # Only enable this temporarily — any process on the host or Docker network can then call
 # admin endpoints.
+# Inside Docker this is enabled by default while the key is absent; an explicit
+# `false` keeps the bypass off.
 adminAllowLocalhost: false
 ```
 
@@ -59,7 +61,7 @@ adminAllowLocalhost: false
 | Field | Type | Default | Description |
 |---|---|---|---|
 | `admins` | `[]string` | (empty) | List of Tailscale `UserProfile.ID` values. All tailnet users can view the dashboard; only listed IDs can perform admin actions. |
-| `adminAllowLocalhost` | `bool` | `false` | When `true`, requests from loopback (`127.0.0.0/8`, `::1`) and RFC 1918 private networks (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`) bypass the allowlist. The private-network check enables `adminAllowLocalhost` to work with Docker port mapping, where requests arrive from the Docker bridge gateway rather than `127.0.0.1`. Intended for bootstrapping only. |
+| `adminAllowLocalhost` | `bool` | `false` — inside Docker, `true` when the key is absent | When `true`, requests from loopback (`127.0.0.0/8`, `::1`) and RFC 1918 private networks (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`) bypass the allowlist. The private-network check enables `adminAllowLocalhost` to work with Docker port mapping, where requests arrive from the Docker bridge gateway rather than `127.0.0.1`. Inside Docker, TSDProxy enables the bypass **only when the key is absent** from the config; an explicit value (including `false`) is always respected. Intended for bootstrapping only. |
 | `apiKey` | `string` | (empty) | Static API key for non-Tailscale authentication. Grants full admin access. |
 | `apiKeyFile` | `string` | (empty) | Path to a file containing the API key. Takes precedence over `apiKey`. |
 

@@ -168,7 +168,7 @@ func (app *WebApp) Start() {
 	// and ProxyManager has no dependency on the listener.
 	app.Log.Info().Msg("Initializing WebServer")
 
-	addr := fmt.Sprintf("%s:%d", app.Cfg.HTTP.Hostname, app.Cfg.HTTP.Port)
+	addr := fmt.Sprintf("%s:%d", app.Cfg.HTTPHostnameOrDefault(), app.Cfg.HTTP.Port)
 
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {

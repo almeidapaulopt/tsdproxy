@@ -71,7 +71,7 @@ apiKey: "" # API key for non-Tailscale authentication (optional)
 apiKeyFile: "" # Path to a file containing the API key (optional)
 admins: [] # Tailscale UserProfile.IDs authorized for admin actions (optional)
             # Example: admins: ["12345" # alice@github, "67890" # bob@example.com]
-adminAllowLocalhost: false # Permit localhost to bypass admin allowlist (for bootstrapping)
+adminAllowLocalhost: false # Permit localhost to bypass admin allowlist (for bootstrapping; inside Docker enabled while the key is absent)
 ```
 
 ### Configuration Sections
@@ -225,8 +225,11 @@ Configures the built-in HTTP server that serves the dashboard and health endpoin
 
 The bind address for the HTTP server. Defaults to `127.0.0.1` (localhost only).
 
-When running inside Docker, the hostname is automatically overridden to `0.0.0.0`
-so that port-mapped access (`-p 8080:8080`) works without manual configuration.
+When running inside Docker, an **absent** `hostname` key defaults to
+`0.0.0.0` so that port-mapped access (`-p 8080:8080`) works without manual
+configuration. An explicit value — including `127.0.0.1`, which keeps the
+dashboard on the container's loopback so other containers on the network
+cannot reach it — is always respected.
 
 > [!WARNING]
 > The default changed from `0.0.0.0` to `127.0.0.1` in v2.2.0 for security.
@@ -388,6 +391,10 @@ When `true`, requests originating from loopback (`127.0.0.0/8`, `::1`) or
 RFC 1918 private networks (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`)
 bypass the admin allowlist. Defaults to `false`. Intended only for
 bootstrapping — enable temporarily, then disable once your ID is in the list.
+
+Inside Docker, TSDProxy enables the bypass **only when the key is absent**
+from the configuration; an explicit `adminAllowLocalhost: false` is always
+respected and keeps the bypass off.
 
 The private-network check enables `adminAllowLocalhost` to work with Docker
 port mapping, where requests arrive from the Docker bridge gateway
