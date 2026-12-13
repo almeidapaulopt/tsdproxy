@@ -136,6 +136,12 @@ permissions in the Tailscale ACL. See [Troubleshooting](.././troubleshooting/#fu
 for more details. Also read Tailscale's [Funnel documentation](https://tailscale.com/kb/1223/funnel#requirements-and-limitations)
 for requirements and limitations.
 
+> [!IMPORTANT]
+> Funnel requires **per-proxy mode** because it attaches to a Tailscale node.
+> It does not work with `shared: true` or `services: true`, where multiple
+> proxies share one node. Use a per-proxy provider so each container that
+> needs Funnel gets its own Tailscale machine.
+
 ## Tags
 
 - Tags are required for OAuth authentication.
@@ -594,6 +600,8 @@ services:
 
 - **No custom domains** — FQDNs are auto-assigned by Tailscale from the tailnet name
 - **No UDP** — VIP Services do not support UDP traffic
+- **No Funnel**. Funnel cannot target a VIP Service. Use per-proxy mode for
+  public exposure.
 - **HTTPS, HTTP, and TCP only** — all other protocols are rejected at startup
 - **Mutually exclusive with `shared`** — a provider cannot use both `shared: true`
   and `services: true`
@@ -636,6 +644,7 @@ tailscale:
 - You want fewer Tailscale machines without managing external DNS
 - Auto-assigned `.ts.net` FQDNs are acceptable for your use case
 - You don't need UDP or custom domains
+- You don't need Tailscale Funnel (use per-proxy mode for public exposure)
 
 ## Proxy Provider Resolution
 

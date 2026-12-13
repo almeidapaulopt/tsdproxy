@@ -38,6 +38,9 @@ Firewall fix: `sudo ufw allow in from 172.17.0.0/16`
 Enable in ACL, add `tailscale_funnel` port option. See
 [Funnel Security]({{< ref "/docs/v3/security/funnel#troubleshooting" >}}) for details.
 
+If the proxy's Tailscale provider uses `services: true` or `shared: true`,
+Funnel is unavailable. Move the container to a per-proxy provider.
+
 ### Proxy stuck "Authenticating"
 
 Verify OAuth credentials or AuthKey. Check logs.
