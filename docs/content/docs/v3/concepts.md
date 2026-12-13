@@ -212,8 +212,9 @@ Services. Each service gets an auto-assigned FQDN from Tailscale (e.g.
 provider is needed.
 
 This mode requires `services: true` on the Tailscale provider config, plus
-OAuth credentials (`clientId` + `clientSecret`). It does not support custom
-domains or UDP — only HTTPS, HTTP, and TCP ports.
+OAuth credentials (`clientId` + `clientSecret`). Services mode supports only
+HTTPS, HTTP, and TCP ports. It does not support custom domains, UDP, or Funnel.
+Funnel attaches to a Tailscale node and requires per-proxy mode.
 
 ```yaml {filename="/config/tsdproxy.yaml"}
 tailscale:

@@ -143,4 +143,4 @@ docker run -d --name sample-nginx -p 8111:80 --label "tsdproxy.enable=true" ngin
 - See [Services Mode]({{< ref "/docs/v3/advanced/tailscale#services-mode" >}}) for
   full configuration details and constraints
 - Read about [other exposure modes]({{< ref "/docs/v3/concepts#exposure-modes" >}})
-  if you need custom domains or UDP support
+  if you need custom domains, UDP, or Funnel support

@@ -50,6 +50,9 @@ for full requirements and limitations.
 
 ## Limitations
 
+- **Per-proxy mode only**. Funnel attaches to a Tailscale node, so each proxy
+  needs its own Tailscale machine. Funnel is unavailable in shared mode and
+  [services/VIP mode]({{< ref "/docs/v3/advanced/tailscale#services-mode" >}}).
 - **Only HTTPS (port 443) is supported** — Funnel does not expose raw TCP ports
 - **TLS is handled by Tailscale** — the public URL uses Tailscale's certificate
 - **Public URL format**: `https://<hostname>.tailnet-name.ts.net`
@@ -67,6 +70,15 @@ for full requirements and limitations.
 2. Check that the port option `tailscale_funnel` is set
 3. Only HTTPS ports can use Funnel — TCP ports are not supported
 4. Check TSDProxy logs for Funnel-related errors
+5. Confirm the proxy's Tailscale provider uses per-proxy mode with both
+   `services: false` and `shared: false`
+
+> [!NOTE]
+> The dashboard's `funnel` badge reflects the port configuration. With
+> `services: true` or `shared: true`, TSDProxy accepts the `tailscale_funnel`
+> port option or the legacy `tsdproxy.funnel` label but creates no public
+> Funnel listener. To expose the container publicly, move it to a per-proxy
+> provider.
 
 ### "Funnel not available" error
 
