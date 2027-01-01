@@ -26,7 +26,7 @@ OAuth (manual), and AuthKey.
 > 
 > Set at least one tag for each scope. This is a Tailscale requirement.
 
-4. Define tags for services. Tags can be defined in the provider, applying to
+2. Define tags for services. Tags can be defined in the provider, applying to
 all services.
 
 > [!Important]
