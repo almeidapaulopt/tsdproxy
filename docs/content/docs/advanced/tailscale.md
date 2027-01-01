@@ -21,6 +21,10 @@ OAuth (manual), and AuthKey.
 #### Prerequisites
 
 1. Generate an OAuth client at [https://login.tailscale.com/admin/settings/oauth](https://login.tailscale.com/admin/settings/oauth).
+
+a. Set the OAuth client to have read and write access to the `auth_keys` and `devices:core` scopes.
+b. Set at least one tag for each scope. This is a Tailscale requirement.
+
 2. Define tags for services. Tags can be defined in the provider, applying to
 all services.
 
